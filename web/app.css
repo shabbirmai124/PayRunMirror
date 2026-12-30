@@ -294,3 +294,16 @@ aside[role="alert"] {
     grid-template-columns: 100%;
   }
 }
+details {
+  margin: 16px 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+details code {
+  overflow-wrap: anywhere;
+}
+.tools select {
+  max-width: 100%;
+}

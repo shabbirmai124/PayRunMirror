@@ -1,5 +1,6 @@
 """Optional real browser smoke test using an isolated local application."""
 
+import hashlib
 import json
 import os
 import secrets
@@ -41,6 +42,25 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_text("Sign in", exact=True).click()
             page.get_by_text("Run 10,000-employee demo").click()
             page.get_by_text("240 results").wait_for()
+            page.get_by_label("Review status").select_option("Pending")
+            page.get_by_label("Check", exact=True).select_option("Missing payment")
+            page.get_by_label("Currency", exact=True).select_option("USD")
+            count = page.locator("tbody tr").count()
+            assert 0 < count < 40
+            with page.expect_download() as filtered:
+                page.get_by_text("Filtered CSV", exact=True).click()
+            filtered_path = Path(temp) / "filtered.csv"
+            filtered.value.save_as(filtered_path)
+            assert [row[:4] for row in totals(filtered_path)] == [
+                ("USD", "Missing payment", "money", count)
+            ]
+            page.get_by_text("Clear filters").click()
+            page.get_by_text("240 results").wait_for()
+            page.get_by_text("History", exact=True).click()
+            page.get_by_text("Input hashes (SHA-256)").click()
+            assert page.locator("details code").count() == 4
+            assert hashlib.sha256(Path("examples/approved.csv").read_bytes()).hexdigest() in page.locator("details").inner_text()
+            page.get_by_text("Findings", exact=True).click()
             page.get_by_placeholder("Search ID, rule, currency").fill("E00001")
             page.get_by_text("E00001", exact=True).click()
             page.get_by_placeholder("Decision and evidence").fill(
@@ -98,7 +118,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_text("Sign in", exact=True).click()
             draft = page.get_by_placeholder("Approval note")
             draft.fill("Awaiting review")
-            page.get_by_text("Employee request", exact=True).click()
+            page.get_by_role("cell", name="Employee request", exact=True).click()
             page.get_by_label("Close finding").click()
             assert draft.input_value() == "Awaiting review"
             # Another manager removes the current report while it is open.

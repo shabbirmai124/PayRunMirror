@@ -54,7 +54,7 @@ if not list(packages.glob("_duckdb*.pyd")):
     raise SystemExit("Missing Windows DuckDB extension in Extra.")
 
 shutil.copy2(next((extra / "numpy.libs").glob("msvcp140-*.dll")), rt / "msvcp140.dll")
-for f in ("server.py", "payroll.py", "analytics.py", "THIRD_PARTY.txt"):
+for f in ("server.py", "payroll.py", "analytics.py", "THIRD_PARTY.txt", "LICENSE", "Rust-dependencies.txt"):
     shutil.copy2(src / f, app / f)
 tree(src / "static", app / "static")
 engine = app / "target/release/payrun-engine.exe"

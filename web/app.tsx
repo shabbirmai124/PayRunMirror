@@ -53,7 +53,7 @@ function download(name: string, data: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-function csv(r: Run) {
+function csv(r: Run, subset?: Item[]) {
   const keys: (keyof Item)[] = [
     "employee",
     "rule",
@@ -66,10 +66,10 @@ function csv(r: Run) {
     "reviewer",
   ];
   download(
-    r.id + ".csv",
+    r.id + (subset ? "-filtered.csv" : ".csv"),
     [
       keys.join(","),
-      ...r.items.map((x) =>
+      ...(subset ?? r.items).map((x) =>
         keys
           .map((k) => x[k] ?? (k === "status" ? "Open" : ""))
           .map((v) => '"' + v.replaceAll('"', '""') + '"')
@@ -88,6 +88,8 @@ function App() {
     [create, C] = useState(false),
     [q, Q] = useState(""),
     [filter, F] = useState("All"),
+    [rule, setRule] = useState(""),
+    [currency, setCurrency] = useState(""),
     [idx, I] = useState(-1),
     [note, N] = useState(""),
     [limit, M] = useState(40),
@@ -141,8 +143,13 @@ function App() {
     I(-1);
     N("");
     C(false);
-    M(40);
     A(false);
+    resetFilters();
+  }
+  function resetFilters() {
+    M(40);
+    setRule("");
+    setCurrency("");
     Q("");
     F("All");
   }
@@ -196,11 +203,16 @@ function App() {
   }
   const items = run?.items || [],
     pending = items.filter((x) => x.status !== "Accepted").length;
+  const filtered = !!(q || rule || currency || filter !== "All");
+  const rules = [...new Set(items.map(x => x.rule))].sort();
+  const currencies = [...new Set(items.map(x => x.currency).filter(Boolean))].sort();
   const rows = items
     .map((x, i) => ({ x, i }))
     .filter(
       ({ x }) =>
-        (filter === "All" || (x.status || "Open") === filter) &&
+        (!rule || x.rule === rule) &&
+        (!currency || x.currency === currency) &&
+        (filter === "All" || (filter === "Pending" ? x.status !== "Accepted" : (x.status || "Open") === filter)) &&
         [x.employee, x.rule, x.currency]
           .join(" ")
           .toLowerCase()
@@ -485,7 +497,15 @@ function App() {
                           Overtime {run.policy[0]}% · Variation {run.policy[1]}%
                           · Tolerance {run.policy[2]} minor units
                         </p>
-                        <p>Inputs · {Object.keys(run.hashes).join(", ")}</p>
+                        <details>
+                          <summary>Input hashes (SHA-256)</summary>
+                          {Object.entries(run.hashes).map(([name, hash]) => (
+                            <article key={name}>
+                              <b>{name}</b>
+                              <code>{hash}</code>
+                            </article>
+                          ))}
+                        </details>
                         {run.history
                           .slice()
                           .reverse()
@@ -514,10 +534,11 @@ function App() {
                           <select
                             aria-label="Review status"
                             value={filter}
-                            onChange={(e) => F(e.target.value)}
+                            onChange={(e) => { F(e.target.value); M(40); }}
                           >
                             {[
                               "All",
+                              "Pending",
                               "Open",
                               "Correction needed",
                               "Accepted",
@@ -525,7 +546,26 @@ function App() {
                               <option key={v}>{v}</option>
                             ))}
                           </select>
+                          <select aria-label="Check" value={rule}
+                            onChange={(e) => { setRule(e.target.value); M(40); }}>
+                            <option value="">All checks</option>
+                            {rules.map(v => <option key={v}>{v}</option>)}
+                          </select>
+                          <select aria-label="Currency" value={currency}
+                            onChange={(e) => { setCurrency(e.target.value); M(40); }}>
+                            <option value="">All currencies</option>
+                            {currencies.map(v => <option key={v}>{v}</option>)}
+                          </select>
                           <small>{rows.length} results</small>
+                          {filtered && (
+                            <>
+                              <button className="link" onClick={resetFilters}>Clear filters</button>
+                              <button className="white" disabled={!rows.length}
+                                onClick={() => csv(run, rows.map(({ x }) => x))}>
+                                <Download /> Filtered CSV
+                              </button>
+                            </>
+                          )}
                         </div>
                         <div className="scroll">
                           <table>

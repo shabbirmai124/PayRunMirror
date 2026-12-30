@@ -6,16 +6,15 @@ Name "@NAME@"
 OutFile "@OUT@"
 InstallDir "$LOCALAPPDATA\Programs\@NAME@"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 16
+SetCompressor /SOLID zlib
 SetOverwrite on
 ShowInstDetails show
 ShowUninstDetails show
 BrandingText "@NAME@  /  Windows x64"
-VIProductVersion "1.1.3.0"
+VIProductVersion "1.1.4.0"
 VIAddVersionKey "ProductName" "@NAME@"
 VIAddVersionKey "FileDescription" "@NAME@ Installer"
-VIAddVersionKey "FileVersion" "1.1.3"
+VIAddVersionKey "FileVersion" "1.1.4"
 VIAddVersionKey "LegalCopyright" "Local project build"
 !define MUI_ICON "@STAGE@/icon.ico"
 !define MUI_UNICON "@STAGE@/icon.ico"
@@ -48,7 +47,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\@NAME@\@NAME@ in browser.lnk" "$INSTDIR\@NAME@.exe" "--browser"
   CreateShortcut "$DESKTOP\@NAME@.lnk" "$INSTDIR\@NAME@.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayName" "@NAME@"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayVersion" "1.1.3"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayVersion" "1.1.4"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayIcon" "$INSTDIR\@NAME@.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "NoModify" 1
