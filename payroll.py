@@ -97,10 +97,11 @@ def parse(blob, period, plan=False, many=False):
 
 def check(period, files, multiplier=150, variation=10, tolerance=0):
     require(
-        100 <= multiplier <= 500 and 0 <= variation <= 1000 and 0 <= tolerance <= 100,
+        all(type(value) is int for value in (multiplier, variation, tolerance))
+        and 100 <= multiplier <= 500 and 0 <= variation <= 1000 and 0 <= tolerance <= 100,
         "Invalid policy",
     )
-    require(re.fullmatch(r"[1-9]\d{3}-(0[1-9]|1[012])", period), "Use YYYY-MM")
+    require(re.fullmatch(r"[1-9][0-9]{3}-(0[1-9]|1[012])", period), "Use YYYY-MM")
     prev = (date.fromisoformat(period + "-01") - timedelta(days=1)).isoformat()[:7]
     batch = dict(
         multiplier=multiplier,

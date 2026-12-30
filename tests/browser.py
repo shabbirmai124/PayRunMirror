@@ -87,6 +87,30 @@ with tempfile.TemporaryDirectory() as temp:
             page.get_by_text("Manager controls", exact=True).wait_for()
             page.get_by_text("Sign out", exact=True).click()
             page.locator('input[type="password"]').wait_for()
+            page.locator("input").fill(accounts["employee:E00001"])
+            page.get_by_text("Sign in", exact=True).click()
+            page.get_by_text("Refresh open runs").click()
+            page.get_by_label("Correction details").fill("Check my overtime")
+            page.get_by_text("Send request").click()
+            page.get_by_text("Request received.").wait_for()
+            page.get_by_text("Sign out", exact=True).click()
+            page.locator("input").fill(accounts["manager:lead"])
+            page.get_by_text("Sign in", exact=True).click()
+            draft = page.get_by_placeholder("Approval note")
+            draft.fill("Awaiting review")
+            page.get_by_text("Employee request", exact=True).click()
+            page.get_by_label("Close finding").click()
+            assert draft.input_value() == "Awaiting review"
+            # Another manager removes the current report while it is open.
+            run_id = page.get_by_label("Run", exact=True).input_value()
+            response = page.request.delete(
+                f"{url}api/{run_id}?version=2",
+                headers={"Authorization": "Bearer " + accounts["manager:lead"]},
+            )
+            assert response.ok, response.status
+            page.get_by_title("Refresh", exact=True).click()
+            page.get_by_text("240 results").wait_for()
+            assert page.get_by_label("Run", exact=True).input_value() != run_id
             assert not errors, errors
             print("Browser workflow passed", b.version)
             b.close()

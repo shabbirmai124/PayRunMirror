@@ -15,6 +15,19 @@ P = "2026-03"
 
 
 class Engine(unittest.TestCase):
+    def test_published_examples(self):
+        import csv
+
+        root = Path(__file__).resolve().parents[1] / "examples"
+        files = {name: (root / f"{name}.csv").read_bytes()
+                 for name in ("approved", "proposed", "previous", "parallel")}
+        with (root / "expected.csv").open(newline="", encoding="utf-8-sig") as stream:
+            expected = Counter((r["employee"], r["rule"]) for r in csv.DictReader(stream))
+        items = check(P, files)["items"]
+        self.assertEqual(Counter((r["employee"], r["rule"]) for r in items), expected)
+        clean = {"approved": files["approved"], "proposed": files["parallel"]}
+        self.assertEqual(check(P, clean)["items"], [])
+
     def test_full_oracle(self):
         files, truth = sample()
         run = check(P, files)
@@ -69,6 +82,11 @@ class Engine(unittest.TestCase):
         f["proposed"] = f["parallel"]
         overtime = next(x for x in check(P, f)["items"] if x["rule"] == "Overtime")
         self.assertEqual(overtime["expected"], "0.01")
+
+    def test_invalid_policy_types(self):
+        for policy in ({"variation": True}, {"multiplier": 150.5}, {"tolerance": "1"}):
+            with self.subTest(policy=policy), self.assertRaisesRegex(ValueError, "Invalid policy"):
+                check(P, {}, **policy)
 
     def test_invalid(self):
         f, _ = sample(3)
@@ -137,6 +155,19 @@ class Workflow(unittest.TestCase):
             {"Authorization": "Bearer " + v}
             for v in json.loads((server.HOME / "accounts.json").read_text()).values()
         ]
+
+    def test_ambiguous_import(self):
+        files, _ = sample(1)
+        parts = [("approved", ("a.csv", files["approved"])),
+                 ("proposed", ("p.csv", files["parallel"]))]
+        for extra in ("proposed", "previuos", "period"):
+            with self.subTest(extra=extra):
+                response = self.c.post(
+                    "/api/import", headers=self.r, data={"period": P},
+                    files=parts + [(extra, (None, P) if extra == "period" else parts[1][1])],
+                )
+                self.assertEqual(response.status_code, 422)
+                self.assertEqual(response.json()["detail"], "Unknown or repeated import field")
 
     def test_bad_account_configuration(self):
         account_file = server.HOME / "accounts.json"

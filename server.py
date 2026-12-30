@@ -253,6 +253,7 @@ def demo(user=Depends(current_account)):
 
 @app.post("/api/import")
 async def ingest(
+    request: Request,
     approved: UploadFile,
     proposed: UploadFile,
     previous: UploadFile | None = None,
@@ -264,6 +265,12 @@ async def ingest(
     user=Depends(current_account),
 ):
     role(user, "reviewer")
+    # FastAPI binds a scalar parameter to only one of any repeated parts.
+    form = await request.form()
+    allowed = {"approved", "proposed", "previous", "parallel",
+               "period", "multiplier", "variation", "tolerance"}
+    if set(form) - allowed or len(form.multi_items()) != len(form):
+        raise HTTPException(422, "Unknown or repeated import field")
     files = {}
     for name, file in dict(
         approved=approved, proposed=proposed, previous=previous, parallel=parallel

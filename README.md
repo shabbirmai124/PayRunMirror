@@ -30,6 +30,19 @@ The default local demo needs no external account. Use only synthetic data until 
 
 The app runs offline after setup with SQLite. Keep the server running while using the UI. No Node installation is needed unless editing the web source. If setup fails, check the Rust linker, Python version, dependency downloads and port 8787. To recreate an environment move .venv aside and rerun the launcher. Keep the private data folder separate.
 
+## Check a run from start to finish
+
+| Goal | Files for March 2026 | Expected result |
+| --- | --- | --- |
+| Reproduce the demo manually | Use all four matching CSVs from `examples/` | 240 findings across 90 employees |
+| Test a clean payroll | Use `approved.csv` as approved and `parallel.csv` as proposed. Leave previous and parallel blank. | 10,000 employees and zero findings |
+| Test a correction | Sign in as `employee:E00001`, refresh open runs and select the clean run by its ID | Sending a note creates one open finding and blocks approval |
+
+1. Record the eight-character run ID shown beside the period. Multiple runs can share the same month.
+2. For the correction exercise, sign back in as `reviewer:analyst`, select that ID and search for **Employee request**. Read the note. For this synthetic exercise, accept it with a reason if the figures have been verified. Choosing **Correction needed** keeps approval blocked.
+3. Sign in as `manager:lead`, select the same ID and check the history. Enter an approval note and choose **Approve verification**. A check mark appears beside the run. The approved run disappears from the employee list on refresh.
+4. Download the full JSON report for review evidence. The CSV contains finding values, status and reviewer. Notes, requests and history are in the JSON. Import employee IDs as text in spreadsheet tools to preserve leading zeros.
+
 ## Review procedure
 
 - **Reviewer** imports the files, compares the report with supporting evidence, records a reason and accepts a legitimate variance, requests a correction or reopens a finding. Accepted means the reviewer explicitly accepts the difference. Fix erroneous source files outside the app, then submit a fresh run. Existing results retain the original values.
@@ -38,6 +51,16 @@ The app runs offline after setup with SQLite. Keep the server running while usin
 - Refresh before deciding. A conflicting edit is rejected. Full report downloads JSON with inputs' SHA-256 hashes, policy, findings and review history. CSV includes all findings independent of filters. Run `.venv/bin/python analytics.py path/to/export.csv` (Windows uses .venv\\Scripts\\python.exe) for DuckDB totals by currency, rule and unit. Never sum across rules for financial exposure. A single error can appear in multiple checks.
 
 ## Import contract
+
+The import form accepts each field once. API clients should send multipart fields named `approved`, `proposed`, `period` and optionally `previous`, `parallel`, `multiplier`, `variation`, `tolerance`. Omit unused files. Unknown and repeated fields are rejected.
+
+| Policy | Default | Allowed whole numbers |
+| --- | --- | --- |
+| Overtime multiplier | 150% | 100–500 |
+| Salary change threshold | 10% | 0–1000 |
+| Money tolerance | 0 minor units | 0–100 |
+
+For example, a tolerance of 1 allows a difference of USD 0.01, JPY 1 or KWD 0.001. Parallel checks still flag any difference.
 
 Use UTF-8 comma-separated CSV with one header row matching the examples. Up to 50,000 data rows and 12 MB per file. Supply complete, nonempty files. IDs are case sensitive, 1–48 ASCII letters, digits, dots, underscores or hyphens, starting with an alphanumeric. Preserve leading zeros. No names, bank accounts or tax IDs are required.
 
@@ -60,6 +83,16 @@ React → FastAPI on loopback → validated normalized JSON over standard input 
 Set PM_HOME before launch for a dedicated private directory. Set PM_POSTGRES to a PostgreSQL connection URI for a dedicated empty database with table creation privileges. Keep credentials out of source control. An unset URI selects SQLite. Switching stores does not migrate data. Keep one organization per deployment. Configure separate role keys in accounts.json using reviewer:ID, manager:ID or employee:ID. Generate each key independently with Python secrets.token_urlsafe(32). Each configured key must be at least 32 printable ASCII characters, without leading or trailing spaces. Repeated account names and duplicate values are rejected. Replace or remove a key to revoke it. Keys are read per request.
 
 This is a pilot for trusted machines. Use synthetic data until security and payroll owners validate the deployment. The local administrator can read all keys and records. Storage is not application-encrypted. Protect the account file, data directory, temporary storage, reports and backups with OS permissions and encryption. Do not expose the local HTTP port to a network. Retention is manual. Deletion does not erase backups or exported files. History is not tamper-proof against a database administrator. There is no enterprise SSO, automatic tax or labor-law interpretation, live provider connection, FX verification or independent validation of the approved roster. Map provider exports to the documented schema first. Negative adjustments, multiple contracts per ID, split payments and multiple overtime tiers require upstream normalization or extensions.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Invalid access key | Use the key value from the active profile. After key rotation, sign in again with the replacement value. |
+| Verification unavailable | From the repository root run `cargo build --locked --release` and check that the linker is installed. |
+| Import rejected | Check the named file and row. Match the example headers, currency precision and selected month. Previous must use the preceding month, including December for a January run. |
+| Run changed | Copy any unsaved note, close the finding and refresh. Confirm the run ID again before acting. If another manager deleted the run, refresh selects the newest remaining report or shows an empty workspace. |
+| No open runs | Employees can use **Refresh open runs** after a reviewer creates a run. Switching runs clears the draft. Approved reports are excluded. |
 
 ## Development
 

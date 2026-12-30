@@ -150,12 +150,14 @@ function App() {
     const j = await api();
     L(j.runs);
     U(j.user);
-    const next = id || j.runs[0]?.id;
-    open(
-      next && !j.user.startsWith("employee:")
-        ? await api("/" + next)
-        : undefined,
-    );
+    const next = j.runs.some((entry: Entry) => entry.id === id)
+      ? id
+      : j.runs[0]?.id;
+    // Never leave a deleted report or another account's data on screen.
+    open();
+    S(false);
+    if (next && !j.user.startsWith("employee:"))
+      open(await api("/" + next));
   }
   async function generate(form?: FormData) {
     if (form)
@@ -166,6 +168,8 @@ function App() {
           if (k === "approved" || k === "proposed")
             throw Error("Choose the " + k + " CSV.");
           form.delete(k);
+        } else if (file.size > 12_000_000) {
+          throw Error("The " + k + " CSV exceeds 12 MB.");
         } else if (file.size === 0) {
           const guidance = k === "previous" || k === "parallel"
             ? "Choose a populated file or clear this field."
@@ -253,7 +257,7 @@ function App() {
         </button>
       </header>
       <main>
-        {notice}
+        {!selected && notice}
         <fieldset disabled={busy}>
           {employee ? (
             <form
@@ -275,7 +279,25 @@ function App() {
                 Include the component and reason. Omit bank and identity
                 details.
               </p>
-              <select name="run" required onChange={() => S(false)}>
+              <button
+                type="button"
+                className="white"
+                onClick={() => {
+                  if (!note || confirm("Discard your draft and refresh open runs?"))
+                    work(() => refresh());
+                }}
+              >
+                Refresh open runs
+              </button>
+              <select
+                aria-label="Open run"
+                name="run"
+                required
+                onChange={() => {
+                  S(false);
+                  N("");
+                }}
+              >
                 {runs.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.period} · {x.id.slice(0, 8)} {x.demo ? "Demo" : ""}
@@ -407,11 +429,10 @@ function App() {
                     <button onClick={() => work(() => generate())}>
                       Run 10,000-employee demo
                     </button>
-                  ) : (
-                    <button onClick={() => work(() => refresh())}>
-                      Refresh
-                    </button>
-                  )}
+                  ) : null}
+                  <button className="white" onClick={() => work(() => refresh())}>
+                    Refresh
+                  </button>
                 </section>
               ) : (
                 <>
@@ -529,7 +550,7 @@ function App() {
                                   key={i}
                                   onClick={() => {
                                     I(i);
-                                    N("");
+                                    if (reviewer) N("");
                                   }}
                                 >
                                   <td>
@@ -610,6 +631,7 @@ function App() {
                                 "/" + run.id + "?version=" + run.version,
                                 "DELETE",
                               );
+                              open();
                               await refresh();
                             });
                         }}
@@ -644,6 +666,7 @@ function App() {
                                 ? selected.currency
                                 : selected.unit)}
                         </p>
+                        {notice}
                         <p>{selected.note}</p>
                         {reviewer && !run.approved && (
                           <>

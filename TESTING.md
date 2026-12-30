@@ -8,7 +8,7 @@ The synthetic fixture covers 10,000 employee IDs across February and March 2026,
 | Unique employees flagged | 90 |
 | Clean parallel file as proposal without history | 0 findings |
 | Rust rounding unit test | Passed |
-| Python suite | 18 passed locally with SQLite. The five workflow tests also passed against disposable PostgreSQL. |
+| Python suite | 21 passed on Linux with SQLite. All six workflow tests also passed against disposable PostgreSQL. |
 | Web | TypeScript build and Chromium workflow passed |
 
 9 cases per 1,000 employees include omission, duplication, zero overtime, incorrect bonus, deduction, base, leave, arithmetic and a historical salary variation. Several findings can describe a single case. Additional tests exercise malformed data, precision, history-only employees, unsupported comparisons, policy tolerance, net-neutral changes, stale edits, strict review indices, subsecond ordering, role enforcement, deletion and locking.
@@ -17,7 +17,7 @@ The browser test signs in, runs the demo, locates E00001, accepts a synthetic va
 
 The FastAPI test client may print a Starlette deprecation warning for httpx. The pinned version completed the suite. Review test transport support before upgrading.
 
-The new browser test rotates the reviewer key while a report is open, refreshes, verifies the report and key have cleared, then signs in as a manager and signs out. API tests cover duplicate headers, malformed credentials, origin checks, role enforcement before data access, and upload authorization. The packaged-service smoke test uses a temporary local profile and Linux dependencies. The standalone Windows shell and installer have not been executed on Windows.
+The browser test rotates the reviewer key while a report is open, refreshes, verifies the report and key have cleared, then signs in as a manager and signs out. It also submits an employee request, checks that inspecting a finding preserves a manager’s approval draft and refreshes after another manager deletes the selected report. The Python suite checks the checked-in CSV fixtures against expected.csv and rejects repeated or unknown import fields. API tests cover duplicate headers, malformed credentials, origin checks, role enforcement before data access, and upload authorization. The packaged-service smoke test uses a temporary local profile and Linux dependencies. The standalone Windows shell and installer have not been executed on Windows.
 
 ## Repeat locally
 
