@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.csv -text
+*.ico binary
+*.png binary
+static/app.js linguist-generated=true
+static/app.css linguist-generated=true
