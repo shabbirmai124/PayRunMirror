@@ -1,0 +1,21 @@
+name: Stage Windows installer 1.1.4
+on:
+  push:
+    branches: [staging/windows-1.1.4]
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify checksum and upload to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '59e30efd866efecd191b3271e0f427b7935722193bea44b2371d3dfa437614e3  PayRunMirror-Setup-x64.exe' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh release view v1.1.4 --json isDraft -q .isDraft)" = true
+          gh release upload v1.1.4 PayRunMirror-Setup-x64.exe SHA256SUMS.txt
