@@ -1,58 +1,146 @@
 # PayRunMirror
 
-Independent, local payroll verification for a single organization. Compare an approved roster with proposed payroll before authorizing a payment elsewhere. The app never changes pay, initiates transfers or makes employment decisions.
+**Verify a payroll run before authorizing payment.** PayRunMirror compares an approved roster with a proposed payroll, shows the difference for each employee and records who reviewed it. It runs locally for one organization. Payment authorization and changes to payroll stay in your payroll system.
 
-[Authentication and access control](docs/AUTHENTICATION.md) · [Verification notes](TESTING.md) · [Windows packaging](packaging/BUILD.md)
+[Quick start](#quick-start) · [Guided demo](#guided-demo) · [CSV reference](#csv-reference) · [Calculation rules](#calculation-rules) · [Security](#security-and-storage) · [Development](#development) · [Troubleshooting](#troubleshooting)
 
-This standalone source tree is based on the [payroll component of the combined project](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/tree/06b073895a580d6e62eccd98cc7a87075e210a07c3bd61f5f230adf561727ddd/Source/PayRunMirror). It includes changes to authorization, the sign-in interface, tests and packaging. Earlier Windows installers do not include these changes.
+![PayRunMirror dashboard showing the March 2026 demo roster, flagged employees and individual findings](docs/images/dashboard.png)
 
-## Architecture
+The synthetic March 2026 demo covers **10,000 employees**. It flags **90 employees** and produces **240 findings**. A single missing bonus can affect both the bonus and net pay checks. Count employees to measure how many people need review.
 
-```text
-Browser or native Tauri window
-        │ same-origin requests with an access key
-        ▼
-Python / FastAPI on loopback ── accounts.json
-        │
-        ├── CSV validation → Rust fixed-point engine → findings
-        └── Review history → SQLite or optional PostgreSQL
+> [!IMPORTANT]
+> This is a local pilot. Start with the supplied synthetic files. The default profile contains keys for all three roles. Have your security and payroll teams review access, storage and retention before using real payroll data.
+
+## Quick start
+
+### 1. Install the prerequisites
+
+Use [Python 3.12](https://www.python.org/downloads/) and [stable Rust with Cargo](https://rustup.rs/). Rust needs a native linker. On Windows, install the MSVC C++ build tools and Windows SDK. On macOS, install Xcode Command Line Tools. On Debian or Ubuntu, install `build-essential` and ensure Python has `venv` support.
+
+The first launch downloads dependencies, creates `.venv` and builds the Rust engine. The compiled React interface ships in [static/](static/). The default SQLite setup can run offline after installation.
+
+### 2. Start the local service
+
+Clone the repository or extract the GitHub ZIP into a writable folder. If you use the ZIP, open a terminal in the extracted folder and skip the clone commands.
+
+```sh
+git clone https://github.com/shabbirmai124/PayRunMirror.git
+cd PayRunMirror
 ```
 
-The default local demo needs no external account. Use only synthetic data until the deployment and access model have been reviewed. Each local profile holds all three demo role keys.
-
-## First run from source
-
-1. Clone or extract the project into a writable directory. Install Python 3.12, stable Rust with Cargo and a native linker. Windows users need the MSVC C++ build tools and Windows SDK for the usual Rust MSVC toolchain. Use an internet connection for the first dependency installation.
-2. Windows users can double-click Start-Windows.cmd with the Python launcher installed. Alternatively, open a terminal here and run `py -3.12 start.py` on Windows or `python3 start.py` on macOS/Linux. The launcher creates .venv and builds the Rust engine. The compiled React interface is included.
-3. After startup, visit http://127.0.0.1:8787 in a browser. The terminal prints the location of accounts.json. By default it is under %USERPROFILE%\.payrunmirror on Windows or ~/.payrunmirror elsewhere. Open it locally and copy only the value for reviewer:analyst into the access key field. Never share the whole file.
-4. Choose **Run 10,000-employee demo**. Expect 10,000 approved employees, 90 flagged employees and 240 findings. Search E00001 to inspect a missing payment. Open a row and record a decision. Sign out to switch roles.
-5. For a clean test use **New run**, March 2026, examples/approved.csv and examples/parallel.csv as the proposed file. Leave both optional inputs empty. Sign out and use manager:lead to approve the clean verification with a note. Stop the server with Ctrl+C.
-
-The app runs offline after setup with SQLite. Keep the server running while using the UI. No Node installation is needed unless editing the web source. If setup fails, check the Rust linker, Python version, dependency downloads and port 8787. To recreate an environment move .venv aside and rerun the launcher. Keep the private data folder separate.
-
-## Check a run from start to finish
-
-| Goal | Files for March 2026 | Expected result |
+| Platform | Launch command | Default account file |
 | --- | --- | --- |
-| Reproduce the demo manually | Use all four matching CSVs from `examples/` | 240 findings across 90 employees |
-| Test a clean payroll | Use `approved.csv` as approved and `parallel.csv` as proposed. Leave previous and parallel blank. | 10,000 employees and zero findings |
-| Test a correction | Sign in as `employee:E00001`, refresh open runs and select the clean run by its ID | Sending a note creates one open finding and blocks approval |
+| Windows | `py -3.12 start.py` or double-click [Start-Windows.cmd](Start-Windows.cmd) | `%USERPROFILE%\.payrunmirror\accounts.json` |
+| macOS or Linux | `python3 start.py` | `~/.payrunmirror/accounts.json` |
 
-1. Record the eight-character run ID shown beside the period. Multiple runs can share the same month.
-2. For the correction exercise, sign back in as `reviewer:analyst`, select that ID and search for **Employee request**. Read the note. For this synthetic exercise, accept it with a reason if the figures have been verified. Choosing **Correction needed** keeps approval blocked.
-3. Sign in as `manager:lead`, select the same ID and check the history. Enter an approval note and choose **Approve verification**. A check mark appears beside the run. The approved run disappears from the employee list on refresh.
-4. Download the full JSON report for review evidence. The CSV contains finding values, status and reviewer. Notes, requests and history are in the JSON. Import employee IDs as text in spreadsheet tools to preserve leading zeros.
+### 3. Sign in
 
-## Review procedure
+Open **[http://127.0.0.1:8787](http://127.0.0.1:8787)**. Keep the terminal open. It prints the active account file path. Open that file locally and paste only the value beside `reviewer:analyst` into **Access key**, without the quotation marks. Choose **Sign in**.
 
-- **Reviewer** imports the files, compares the report with supporting evidence, records a reason and accepts a legitimate variance, requests a correction or reopens a finding. Accepted means the reviewer explicitly accepts the difference. Fix erroneous source files outside the app, then submit a fresh run. Existing results retain the original values.
-- **Manager** checks source hashes, policy, history and findings. Approval requires every finding to be accepted and locks the report. A manager can permanently remove a run and its history through Delete run. Export evidence first if retention is required.
-- **Employee** can see open run identifiers and submit a note for their configured ID. For demonstration use employee:E00001. Requests create findings and block approval. Employees cannot read reports or other submissions. Account provisioning and identity verification belong to the local administrator.
-- Refresh before deciding. A conflicting edit is rejected. Full report downloads JSON with inputs' SHA-256 hashes, policy, findings and review history. CSV includes all findings independent of filters. Run `.venv/bin/python analytics.py path/to/export.csv` (Windows uses .venv\\Scripts\\python.exe) for DuckDB totals by currency, rule and unit. Never sum across rules for financial exposure. A single error can appear in multiple checks.
+Use **Sign out** to switch accounts. Stop the source server with **Ctrl+C** when finished.
 
-## Import contract
+| Demo account | What you can do |
+| --- | --- |
+| `reviewer:analyst` | Import files, investigate findings, record decisions and export reports. |
+| `manager:lead` | Inspect the report and history, export evidence, approve resolved runs and delete runs. |
+| `employee:E00001` | List open runs and submit a correction request for E00001. Reports and other submissions remain private. |
 
-The import form accepts each field once. API clients should send multipart fields named `approved`, `proposed`, `period` and optionally `previous`, `parallel`, `multiplier`, `variation`, `tolerance`. Omit unused files. Unknown and repeated fields are rejected.
+## Guided demo
+
+### Investigate a missing payment
+
+1. As the reviewer, choose **Run 10,000-employee demo**. If you already have runs, choose **New run** and then **Run demo**.
+2. Search for `E00001` and open **Missing payment**. The approved inputs give an expected payment of USD 1,833.91. The proposed file has no row for this ID. Zero represents the missing amount in this check.
+3. Enter the evidence in **Decision and evidence**. Choose **Correction needed** for the missing payment. Correct the data in the source system and import a fresh run. The original report retains its values.
+
+<p align="center">
+  <img src="docs/images/finding.png" width="560" alt="Reviewer documenting why the missing payment for E00001 needs correction">
+</p>
+
+Use **Accept variance** when evidence supports a difference. **Reopen** returns a finding to Open. Both Open and Correction needed block approval. Notes require 3–500 characters. Avoid bank details and sensitive identifiers.
+
+### Compare your own files
+
+Choose **New run**, set **Period** to March 2026 and select the example files below. Keep the default policy. Choose **Verify files**.
+
+![Compare payroll files form with four sample files, the March period and the default comparison settings](docs/images/import.png)
+
+| Exercise | Approved | Proposed | Previous | Parallel | Expected result |
+| --- | --- | --- | --- | --- | --- |
+| Reproduce the demo | [approved.csv](examples/approved.csv) | [proposed.csv](examples/proposed.csv) | [previous.csv](examples/previous.csv) | [parallel.csv](examples/parallel.csv) | 240 findings |
+| Create a clean run | [approved.csv](examples/approved.csv) | [parallel.csv](examples/parallel.csv) | Leave empty | Leave empty | 0 findings |
+
+For the clean run, use the parallel export **in the proposed slot**. Record the eight-character run ID shown beside the period so you can find the same run after switching accounts.
+
+### Submit and resolve an employee request
+
+1. Sign in as `employee:E00001`. Choose **Refresh open runs**, select the clean run by ID and ask the reviewer to check the 15 minutes of March overtime. Choose **Send request**. A new finding blocks approval.
+2. Sign in as the reviewer. Select that run and search for **Employee request**. Compare the sample data with the [worked calculation](#calculation-rules). Record why USD 8.91 is correct and choose **Accept variance**.
+3. Sign in as the manager. Confirm the run ID, inspect **History** and check the input hashes in **Full report**. When all findings are accepted, enter an approval note and choose **Approve verification**.
+
+![Employee correction form with an example overtime request and open run selector](docs/images/employee.png)
+
+### Verify the decision
+
+Approval locks the report against edits and employee requests. The employee list excludes the approved run on refresh. **History** shows the newest event first, with its actor, time and supporting note.
+
+![Manager view showing the approved run, the reviewer decision and the employee request in reverse chronological order](docs/images/history.png)
+
+> [!WARNING]
+> Managers can permanently delete a run and its history, including an approved run. Export required evidence before using **Delete run**. Deletion leaves existing exports and backups in place.
+
+## CSV reference
+
+Use UTF-8 CSV with comma separators and one header row. Each file must contain at least one data row and at most **50,000 data rows** and **12,000,000 bytes**. Column order can vary. Use the exact column names shown below. The files require no names, bank accounts or tax IDs.
+
+**Approved roster** · One row per employee. Enter `base`, `bonus`, `deduction` and `hourly` in the contract currency (`source`). The `currency` column identifies the payment currency. Enter overtime in `minutes` and the final leave balance in `leave`, also in minutes.
+
+```csv
+employee,period,source,currency,fx,base,bonus,deduction,minutes,hourly,leave
+E00001,2026-03,USD,USD,1,2000,0,175,15,23.75,4800
+```
+
+**Proposed payroll** · Enter all amounts in payment currency. The `ot` column holds overtime pay. The example below comes from the clean parallel export.
+
+```csv
+employee,period,currency,base,bonus,ot,deduction,net,leave
+E00001,2026-03,USD,2000.00,0.00,8.91,175.00,1833.91,4800
+```
+
+| Optional input | Period | What the engine checks |
+| --- | --- | --- |
+| Previous | Immediately preceding calendar month | Base pay variation, currency changes and employees missing from the current roster. New employees skip the variation check. |
+| Parallel | Selected month | Exact agreement with a second system on base, bonus, overtime, deduction, net and leave. Missing or unmatched records can also produce findings. |
+
+Both optional inputs use the proposed schema. [expected.csv](examples/expected.csv) is the demo answer key. Keep it out of the import form.
+
+### Validation checklist
+
+- **Employee IDs** are case sensitive. Use 1–48 ASCII letters, digits, dots, underscores or hyphens. Begin with a letter or digit. Preserve leading zeros. Duplicate proposed rows produce a finding. Duplicate IDs in reference files invalidate the import.
+- **Periods** use `YYYY-MM`. For January 2026, supply December 2025 as the previous period.
+- **Numbers** are unsigned, with at most 11 integer digits. Use a decimal point and omit grouping separators, exponents and currency symbols. Enter zero for a zero amount. Blank values fail validation. Minutes must be whole numbers, with overtime capped at 44,640.
+- **FX** is payment currency units per source currency unit. Use a positive rate up to 100,000 with at most six fractional digits. Use 1 when currencies match. The approved file supplies the rate.
+
+| Maximum decimal places | Currency codes |
+| --- | --- |
+| 0 | JPY |
+| 2 | USD, EUR, GBP, BDT, INR, CAD, AUD, CHF, SGD, AED, PKR, BRL, ZAR, CNY |
+| 3 | KWD |
+
+## Calculation rules
+
+The Rust engine uses signed 128-bit integers and fixed scales. It rounds each converted component half up to the payment currency precision. Overtime is rounded once after applying the hourly rate, time, multiplier and FX rate.
+
+**Worked example for E00001** from the two CSV rows above, with FX equal to 1 and the default overtime rate.
+
+| Calculation | Result |
+| --- | --- |
+| Overtime | 23.75 × (15 ÷ 60) × 1.50 = 8.90625 → **USD 8.91** |
+| Expected net | 2,000.00 + 0.00 + 8.91 − 175.00 = **USD 1,833.91** |
+| Clean export difference | 1,833.91 − 1,833.91 = **USD 0.00** |
+| Missing payment difference in the demo | 0.00 − 1,833.91 = **−USD 1,833.91** |
+
+The **Arithmetic** check recomputes net from the proposal's own components. **Net pay** compares the proposal against the approved calculation. A proposal can balance internally and still disagree with the roster.
 
 | Policy | Default | Allowed whole numbers |
 | --- | --- | --- |
@@ -62,27 +150,58 @@ The import form accepts each field once. API clients should send multipart field
 
 For example, a tolerance of 1 allows a difference of USD 0.01, JPY 1 or KWD 0.001. Parallel checks still flag any difference.
 
-Use UTF-8 comma-separated CSV with one header row matching the examples. Up to 50,000 data rows and 12 MB per file. Supply complete, nonempty files. IDs are case sensitive, 1–48 ASCII letters, digits, dots, underscores or hyphens, starting with an alphanumeric. Preserve leading zeros. No names, bank accounts or tax IDs are required.
+A money difference triggers a finding only when its absolute value exceeds the tolerance. Salary variation uses the same strict threshold principle against prior base pay. Any increase from zero triggers a variation finding. The engine skips ambiguous amount comparisons for missing, duplicate or currency-incompatible rows. Match checks use 1 for a match and 0 for a mismatch.
 
-| File | Contents |
-| --- | --- |
-| approved | One row per employee in scope. source is contract currency, currency is payment currency, fx is payment units per source unit. Supply base, bonus, deduction and hourly in source units, approved overtime minutes and final leave balance in minutes. |
-| proposed | One row per employee in payment currency. ot is overtime pay. net is the proposed total. Duplicate IDs are exceptions. |
-| previous | Optional prior calendar month in proposed format. Compare base salary, identify currency changes and prior employees missing from the current roster. New employees without a prior row skip variation checks. |
-| parallel | Optional current-period export from a second system in proposed format. Check each component, leave and net exactly, independent of tolerance. |
-| expected | Demo answer key listing one employee and rule per finding. Do not upload. |
+## Exports and analysis
 
-Use YYYY-MM periods and unsigned decimal input with no grouping symbols, exponents, blanks or negatives. The limit is 11 integer digits. FX allows six fractional places, must be positive and at most 100000, and must equal 1 within a currency. Rates come from approved inputs. No external rate feed is used. Minutes are whole numbers with overtime capped at 44640. JPY uses zero decimal places, KWD three, USD EUR GBP BDT INR CAD AUD CHF SGD AED PKR BRL ZAR CNY two.
+- **Full report** downloads JSON with the policy, SHA-256 hashes of input files, findings, requests, decisions and review history. Compare a retained file's hash with the corresponding report hash to check whether the bytes match.
+- **CSV** downloads all findings, even when the table is filtered. It includes amounts, units, statuses and reviewer IDs. Import employee IDs as text in spreadsheet software.
+- **DuckDB** groups CSV findings by currency, rule and unit. Run the command below from the project directory with the downloaded CSV path.
 
-Rust uses signed 128-bit integer arithmetic with fixed scales. Round each converted component half up to the payment currency precision. Overtime equals hourly × minutes / 60 × multiplier / 100 × FX, rounded once. Net equals rounded base + bonus + overtime − deduction. Arithmetic checks the proposal's own components independently. Differences are actual minus expected. Money tolerance is inclusive in minor units, 0–100. Salary variation flags an absolute change strictly above the configured percentage of prior base, including any increase from zero. Missing, duplicated or currency-incompatible rows skip ambiguous amount comparisons. A match flag uses 1 for expected match and 0 for mismatch.
+```sh
+.venv/bin/python analytics.py path/to/export.csv
+```
 
-## Architecture and configuration
+On Windows use `.venv\Scripts\python.exe analytics.py path\to\export.csv`. The signed delta is actual minus expected for money rows. **Never sum across rules to estimate financial exposure.** One payroll error can trigger several checks.
 
-React → FastAPI on loopback → validated normalized JSON over standard input → Rust engine → findings and audit records in SQLite or PostgreSQL. DuckDB reads exported findings. Raw CSV contents are not saved by the application, though multipart handling may use temporary files. The desktop client uses the same local service.
+## Architecture
 
-Set PM_HOME before launch for a dedicated private directory. Set PM_POSTGRES to a PostgreSQL connection URI for a dedicated empty database with table creation privileges. Keep credentials out of source control. An unset URI selects SQLite. Switching stores does not migrate data. Keep one organization per deployment. Configure separate role keys in accounts.json using reviewer:ID, manager:ID or employee:ID. Generate each key independently with Python secrets.token_urlsafe(32). Each configured key must be at least 32 printable ASCII characters, without leading or trailing spaces. Repeated account names and duplicate values are rejected. Replace or remove a key to revoke it. Keys are read per request.
+```mermaid
+flowchart LR
+    UI["React in browser or Tauri"] -->|Local HTTP| API["FastAPI"]
+    API -->|Check role| Keys["accounts.json"]
+    API -->|Validated JSON| Engine["Rust payroll engine"]
+    Engine -->|Findings| API
+    API -->|Reports and history| Store["SQLite or PostgreSQL"]
+    UI -->|Download| Files["JSON and CSV"]
+    Files -->|CSV| Analytics["DuckDB"]
+```
 
-This is a pilot for trusted machines. Use synthetic data until security and payroll owners validate the deployment. The local administrator can read all keys and records. Storage is not application-encrypted. Protect the account file, data directory, temporary storage, reports and backups with OS permissions and encryption. Do not expose the local HTTP port to a network. Retention is manual. Deletion does not erase backups or exported files. History is not tamper-proof against a database administrator. There is no enterprise SSO, automatic tax or labor-law interpretation, live provider connection, FX verification or independent validation of the approved roster. Map provider exports to the documented schema first. Negative adjustments, multiple contracts per ID, split payments and multiple overtime tiers require upstream normalization or extensions.
+The [API](server.py) authenticates each request. [Python](payroll.py) validates CSV data and sends normalized JSON to the [Rust engine](src/main.rs) through standard input. The application stores reports and history. Multipart handling can use temporary files during upload. Retain source CSVs separately if you need to reproduce a run.
+
+For integrations, send `Authorization: Bearer <access-key>` with every API request. Use `POST /api/import` with multipart fields `approved`, `proposed`, `period` and optionally `previous`, `parallel`, `multiplier`, `variation`, `tolerance`. Omit unused files. Unknown and repeated fields are rejected. See [authentication and endpoint permissions](docs/AUTHENTICATION.md) for the complete role matrix.
+
+## Security and storage
+
+Set these environment variables before starting the source server.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PM_HOME` | `~/.payrunmirror` | Private profile containing `accounts.json` and the default SQLite database `runs.db`. |
+| `PM_POSTGRES` | Unset | PostgreSQL connection URI for a dedicated database with table creation privileges. Switching stores does not migrate reports. |
+| `PM_TEST_POSTGRES` | Unset | Disposable database for workflow tests only. Never use an operational database. |
+
+Use one organization per deployment. Keep credentials outside the repository. Bind the service to loopback and protect the profile, temporary storage, exports and backups with OS permissions and encryption.
+
+### Account administration
+
+Use account names of the form `reviewer:ID`, `manager:ID` or `employee:ID`. Generate a fresh key locally for each account with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. On Windows substitute `py -3.12` for `python3`.
+
+Each key must contain at least 32 printable ASCII characters without leading or trailing spaces. Duplicate account names or values invalidate the configuration. Replace or remove a key to revoke it on the next request. An idle tab can retain previously loaded information. Employee accounts can list all open runs for the organization, even when their ID is absent from a roster.
+
+### Deployment limits
+
+Local administrators can read keys and records. The app does not encrypt storage or protect history from a database administrator. Retention is manual. The pilot has no enterprise SSO, live provider integration, automatic tax or labor-law interpretation, or independent validation of roster accuracy and FX rates. Normalize negative adjustments, multiple contracts, split payments and multiple overtime tiers upstream.
 
 ## Troubleshooting
 
@@ -96,8 +215,38 @@ This is a pilot for trusted machines. Use synthetic data until security and payr
 
 ## Development
 
-- Run `python start.py --test` for setup, release build, Rust and Python tests. Set PM_TEST_POSTGRES only to a disposable test database for the PostgreSQL workflow.
+Run the following commands from the repository root. Use `py -3.12` in place of `python3` on Windows.
+
+```sh
+python3 start.py --test
+```
+
+The launcher installs dependencies, builds the release engine and runs Rust and Python tests. For frontend changes, install Node.js 22 or later and rebuild the assets served by FastAPI.
+
+```sh
+npm ci
+npm run build
+```
+
+For the optional browser workflow, stop the local service first. Activate the virtual environment with `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python -m tests.browser
+```
+
+Set `CHROME` to use an existing Chromium executable. The browser test creates a temporary profile and uses synthetic data.
+
+### Additional tools
+
 - Regenerate examples with `python payroll.py`. This replaces the example data. The demo uses Python Decimal independently of the Rust engine.
-- Use Node 22+ and run `npm ci` then `npm run build` to type-check and rebuild static assets. Bundled dependency notices are in THIRD_PARTY.txt.
-- For the optional browser test, stop the service first. In the activated environment install playwright then run `python -m playwright install chromium` and `python -m tests.browser`. CHROME can point to an existing Chromium executable.
 - For the optional Tauri 2 shell install platform prerequisites (WebView2 and MSVC on Windows, Xcode tools on macOS, GTK3 and WebKitGTK 4.1 development libraries on Linux). Start the backend first, then in a second terminal run `cargo run --locked --release --manifest-path desktop/Cargo.toml`. In development mode the client connects to the running source server. Use the browser for downloads if your system webview does not accept blob downloads.
+
+See [verification notes](TESTING.md) for test commands and coverage, [Windows packaging](packaging/BUILD.md) for installer builds and [third-party notices](THIRD_PARTY.txt) for bundled dependencies.
+
+## License and provenance
+
+PayRunMirror is distributed under the [Apache License 2.0](LICENSE).
+
+This standalone source tree is based on the [payroll component of the combined project](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/tree/06b073895a580d6e62eccd98cc7a87075e210a07c3bd61f5f230adf561727ddd/Source/PayRunMirror). It includes changes to authorization, the sign-in interface, tests and packaging. Earlier Windows installers do not include these changes.
