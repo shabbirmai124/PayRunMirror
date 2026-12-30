@@ -1,0 +1,60 @@
+name: Check Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        type: string
+      sha256:
+        description: Expected installer SHA-256
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and verify the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED: ${{ inputs.sha256 }}
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid tag" }
+          gh release download $env:TAG --pattern PayRunMirror-Setup-x64.exe
+          if ((Get-FileHash PayRunMirror-Setup-x64.exe).Hash -ne $env:EXPECTED) { throw "Checksum mismatch" }
+      - name: Install, exercise service and desktop, and uninstall
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\PayRunMirror'
+          if (Test-Path $dir) { throw "Expected a fresh runner" }
+          $setup = Start-Process .\PayRunMirror-Setup-x64.exe -ArgumentList /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Installation failed" }
+          python packaging/verify_service.py "$dir" --native
+          if ($LASTEXITCODE) { throw "Verification failed" }
+          $app = Start-Process "$dir\PayRunMirror.exe" -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop exited early" }
+              if ($app.MainWindowTitle -eq 'PayRunMirror') { break }
+            }
+            if ($app.MainWindowTitle -ne 'PayRunMirror') { throw "Missing window" }
+            if (!(Test-Path "$HOME\.payrunmirror\accounts.json")) { throw "Missing account file" }
+          } finally {
+            if (!$app.HasExited) {
+              $null = $app.CloseMainWindow()
+              if (!$app.WaitForExit(30000)) { throw "Desktop did not close" }
+            }
+          }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList /S -Wait
+          if (Test-Path "$dir\PayRunMirror.exe") { throw "Removal failed" }
+          if (!(Test-Path "$HOME\.payrunmirror\accounts.json")) { throw "Profile removed" }
