@@ -2,7 +2,9 @@
 
 **Verify a payroll run before authorizing payment.** PayRunMirror compares an approved roster with a proposed payroll, shows the difference for each employee and records who reviewed it. It runs locally for one organization. Payment authorization and changes to payroll stay in your payroll system.
 
-[Quick start](#quick-start) · [Guided demo](#guided-demo) · [CSV reference](#csv-reference) · [Calculation rules](#calculation-rules) · [Security](#security-and-storage) · [Development](#development) · [Troubleshooting](#troubleshooting)
+**[Download the Windows x64 installer · v1.1.4](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/PayRunMirror-Setup-x64.exe)** · [Release notes and checksum](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4)
+
+[Windows installation](#windows-installation) · [Quick start](#quick-start) · [Guided demo](#guided-demo) · [CSV reference](#csv-reference) · [Calculation rules](#calculation-rules) · [Security](#security-and-storage) · [Development](#development) · [Troubleshooting](#troubleshooting)
 
 ![PayRunMirror dashboard showing the March 2026 demo roster, flagged employees and individual findings](docs/images/dashboard.png)
 
@@ -11,7 +13,24 @@ The synthetic March 2026 demo covers **10,000 employees**. It flags **90 employe
 > [!IMPORTANT]
 > This is a local pilot. Start with the supplied synthetic files. The default profile contains keys for all three roles. Have your security and payroll teams review access, storage and retention before using real payroll data.
 
+## Windows installation
+
+The installer includes the app, Python runtime, Rust engine and synthetic examples. It installs for the current Windows user. Sign in to GitHub with repository access to download this private release.
+
+1. Close any running copy. Download the installer and `SHA256SUMS.txt` from the same release. This build is unsigned. Verify its origin and compare the PowerShell output below with the checksum before running it.
+2. Run `PayRunMirror-Setup-x64.exe` and start **PayRunMirror** from the Start menu. The desktop window uses Microsoft Edge WebView2. If needed, choose **PayRunMirror in browser** and keep the launcher dialog open while working.
+3. Open **Account keys** in the desktop menu or open `%USERPROFILE%\.payrunmirror\accounts.json` locally. Copy only the value for `reviewer:analyst` and sign in. Continue with the [guided demo](#guided-demo).
+
+```powershell
+Get-FileHash .\PayRunMirror-Setup-x64.exe -Algorithm SHA256
+```
+
+The app lives in `%LOCALAPPDATA%\Programs\PayRunMirror`. For startup issues, check `%LOCALAPPDATA%\PayRunMirror\startup.log`. Uninstall through Windows **Installed apps**. The account file and database remain in your profile.
+
 ## Quick start
+
+Use these steps to run from source. Windows installer users can skip to [the role guide](#3-sign-in).
+
 
 ### 1. Install the prerequisites
 
@@ -37,6 +56,10 @@ cd PayRunMirror
 
 Open **[http://127.0.0.1:8787](http://127.0.0.1:8787)**. Keep the terminal open. It prints the active account file path. Open that file locally and paste only the value beside `reviewer:analyst` into **Access key**, without the quotation marks. Choose **Sign in**.
 
+<p align="center">
+  <img src="docs/images/login.png" width="400" alt="PayRunMirror sign-in form with an empty access key field">
+</p>
+
 Use **Sign out** to switch accounts. Stop the source server with **Ctrl+C** when finished.
 
 | Demo account | What you can do |
@@ -59,6 +82,14 @@ Use **Sign out** to switch accounts. Stop the source server with **Ctrl+C** when
 
 Use **Accept variance** when evidence supports a difference. **Reopen** returns a finding to Open. Both Open and Correction needed block approval. Notes require 3–500 characters. Avoid bank details and sensitive identifiers.
 
+### Focus on outstanding findings
+
+Select **Pending**, **Net pay** and **JPY** to see the ten unresolved yen net pay differences in the demo. Pending includes both Open and Correction needed. Combine these controls with ID search to narrow the list further.
+
+![Pending net pay findings filtered to JPY with the filtered CSV option](docs/images/filters.png)
+
+**Filtered CSV** includes every matching row, including rows beyond **Show more**. **CSV** always exports the complete run. **Clear filters** resets the list. The four summary figures always describe the full run.
+
 ### Compare your own files
 
 Choose **New run**, set **Period** to March 2026 and select the example files below. Keep the default policy. Choose **Verify files**.
@@ -72,15 +103,21 @@ Choose **New run**, set **Period** to March 2026 and select the example files be
 
 For the clean run, use the parallel export **in the proposed slot**. Record the eight-character run ID shown beside the period so you can find the same run after switching accounts.
 
+![Clean report with 10,000 employees and zero discrepancies](docs/images/clean.png)
+
 ### Submit and resolve an employee request
 
 1. Sign in as `employee:E00001`. Choose **Refresh open runs**, select the clean run by ID and ask the reviewer to check the 15 minutes of March overtime. Choose **Send request**. A new finding blocks approval.
 2. Sign in as the reviewer. Select that run and search for **Employee request**. Compare the sample data with the [worked calculation](#calculation-rules). Record why USD 8.91 is correct and choose **Accept variance**.
-3. Sign in as the manager. Confirm the run ID, inspect **History** and check the input hashes in **Full report**. When all findings are accepted, enter an approval note and choose **Approve verification**.
+3. Sign in as the manager. Confirm the run ID, inspect **History** and expand **Input hashes (SHA-256)**. When all findings are accepted, enter an approval note and choose **Approve verification**.
 
 ![Employee correction form with an example overtime request and open run selector](docs/images/employee.png)
 
 ### Verify the decision
+
+Use **History → Input hashes (SHA-256)** to check exactly which files were submitted. Compare the displayed value with `Get-FileHash .\approved.csv -Algorithm SHA256` in PowerShell. Even a line-ending change alters the hash. A matching hash identifies the file but cannot establish that its payroll data is correct.
+
+![Four input file hashes for the synthetic March verification](docs/images/hashes.png)
 
 Approval locks the report against edits and employee requests. The employee list excludes the approved run on refresh. **History** shows the newest event first, with its actor, time and supporting note.
 
@@ -202,6 +239,12 @@ Each key must contain at least 32 printable ASCII characters without leading or 
 ### Deployment limits
 
 Local administrators can read keys and records. The app does not encrypt storage or protect history from a database administrator. Retention is manual. The pilot has no enterprise SSO, live provider integration, automatic tax or labor-law interpretation, or independent validation of roster accuracy and FX rates. Normalize negative adjustments, multiple contracts, split payments and multiple overtime tiers upstream.
+
+### Before a paid deployment
+
+Run a pilot on a dedicated test machine. Have the payroll owner reconcile the findings against independently prepared examples, including each supported currency and overtime policy. Document who can read the account file, approve exceptions, retain reports and restore backups. Test recovery before introducing live data.
+
+For redistribution, review the [license](LICENSE), bundled runtime terms and third-party notices, then establish a signed installer and a supported update process. The local demo profile places all roles under one user's control. Separate user identities and enforce access boundaries before relying on independent approvals.
 
 ## Troubleshooting
 

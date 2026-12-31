@@ -608,7 +608,7 @@ function App() {
                                   <td>
                                     <em
                                       className={
-                                        x.status === "Accepted" ? "green" : ""
+                                        x.status === "Accepted" ? "resolved" : ""
                                       }
                                     >
                                       {x.status || "Open"}
