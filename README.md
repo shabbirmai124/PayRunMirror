@@ -2,13 +2,21 @@
 
 **Verify a payroll run before authorizing payment.** PayRunMirror compares an approved roster with a proposed payroll, shows the difference for each employee and records who reviewed it. It runs locally for one organization. Payment authorization and changes to payroll stay in your payroll system.
 
-**[Download the Windows x64 installer · v1.1.4](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/PayRunMirror-Setup-x64.exe)** · [Release notes and checksum](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4)
+**[Download PayRunMirror 1.1.4 for Windows x64](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/PayRunMirror-Setup-x64.exe)** · 31.8 MiB · [SHA-256 checksum](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/SHA256SUMS.txt) · [Release notes](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4)
 
-[Windows installation](#windows-installation) · [Quick start](#quick-start) · [Guided demo](#guided-demo) · [CSV reference](#csv-reference) · [Calculation rules](#calculation-rules) · [Security](#security-and-storage) · [Development](#development) · [Troubleshooting](#troubleshooting)
+[Install on Windows](#windows-installation) · [Run from source](#quick-start) · [Try the demo](#guided-demo) · [Check CSV formats](#csv-reference) · [Troubleshoot](#troubleshooting)
 
 ![PayRunMirror dashboard showing the March 2026 demo roster, flagged employees and individual findings](docs/images/dashboard.png)
 
-The synthetic March 2026 demo covers **10,000 employees**. It flags **90 employees** and produces **240 findings**. A single missing bonus can affect both the bonus and net pay checks. Count employees to measure how many people need review.
+The March 2026 demo finds **240 discrepancies across 90 of 10,000 employees**. The dashboard counts people and findings separately because a single payroll error can trigger several checks.
+
+| What you want to do | Where to start |
+| --- | --- |
+| Review a payroll run | [Investigate a missing payment](#investigate-a-missing-payment) · [Filter outstanding findings](#focus-on-outstanding-findings) |
+| Understand a difference | [Trace an overtime error](#trace-one-error-across-four-checks) · [Check calculation rules](#calculation-rules) |
+| Resolve a request and sign off | [Employee and manager walkthrough](#submit-and-resolve-an-employee-request) · [Verify the decision](#verify-the-decision) |
+| Keep a record of the review | [Report exports and analysis](#exports-and-analysis) · [Security and storage](#security-and-storage) |
+| Evaluate or extend the software | [Architecture](#architecture) · [Development](#development) · [Test coverage](TESTING.md) |
 
 > [!IMPORTANT]
 > This is a local pilot. Start with the supplied synthetic files. The default profile contains keys for all three roles. Have your security and payroll teams review access, storage and retention before using real payroll data.
@@ -17,20 +25,32 @@ The synthetic March 2026 demo covers **10,000 employees**. It flags **90 employe
 
 The installer includes the app, Python runtime, Rust engine and synthetic examples. It installs for the current Windows user. Sign in to GitHub with repository access to download this private release.
 
-1. Close any running copy. Download the installer and `SHA256SUMS.txt` from the same release. This build is unsigned. Verify its origin and compare the PowerShell output below with the checksum before running it.
-2. Run `PayRunMirror-Setup-x64.exe` and start **PayRunMirror** from the Start menu. The desktop window uses Microsoft Edge WebView2. If needed, choose **PayRunMirror in browser** and keep the launcher dialog open while working.
-3. Open **Account keys** in the desktop menu or open `%USERPROFILE%\.payrunmirror\accounts.json` locally. Copy only the value for `reviewer:analyst` and sign in. Continue with the [guided demo](#guided-demo).
+### Verify the download
+
+The installer is **unsigned**. Download both release files into the same folder. Open PowerShell there and run the following check before opening the installer. If the check fails, stop and download both files again from the [v1.1.4 release](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4).
 
 ```powershell
-Get-FileHash .\PayRunMirror-Setup-x64.exe -Algorithm SHA256
+$expected = ((Get-Content .\SHA256SUMS.txt -TotalCount 1) -split '\s+')[0]
+$actual = (Get-FileHash .\PayRunMirror-Setup-x64.exe -Algorithm SHA256).Hash
+if ($actual -ne $expected) { throw "Installer checksum mismatch" }
+"Checksum verified"
 ```
+
+The checksum checks the file against the release copy. It cannot verify the publisher's identity.
+
+### Install and launch
+
+1. Close any running copy of PayRunMirror. Run `PayRunMirror-Setup-x64.exe` and start **PayRunMirror** from the Start menu.
+2. The desktop window uses Microsoft Edge WebView2. If needed, choose **PayRunMirror in browser** and keep the launcher dialog open while working.
+3. Open **Account keys** in the desktop menu or open `%USERPROFILE%\.payrunmirror\accounts.json` locally. Copy only the value for `reviewer:analyst` and sign in. Continue with the [guided demo](#guided-demo).
+
+The [Windows release test](https://github.com/shabbirmai124/PayRunMirror/actions/runs/52899988224) downloaded the published installer, checked its digest, installed it, ran the bundled demo, opened and closed the desktop window, and verified that removal preserved the account file. See [verification notes](TESTING.md) for the limits of this test.
 
 The app lives in `%LOCALAPPDATA%\Programs\PayRunMirror`. For startup issues, check `%LOCALAPPDATA%\PayRunMirror\startup.log`. Uninstall through Windows **Installed apps**. The account file and database remain in your profile.
 
 ## Quick start
 
 Use these steps to run from source. Windows installer users can skip to [the role guide](#3-sign-in).
-
 
 ### 1. Install the prerequisites
 
@@ -90,6 +110,21 @@ Select **Pending**, **Net pay** and **JPY** to see the ten unresolved yen net pa
 
 **Filtered CSV** includes every matching row, including rows beyond **Show more**. **CSV** always exports the complete run. **Clear filters** resets the list. The four summary figures always describe the full run.
 
+### Trace one error across four checks
+
+Clear the filters and search for `E00003`. The proposed file shows zero overtime. The approved calculation and the parallel export both show **JPY 3,996**.
+
+![Four findings for E00003 with the same negative JPY 3,996 difference](docs/images/overtime.png)
+
+| Check | Expected (JPY) | Proposed (JPY) | Difference (JPY) |
+| --- | ---: | ---: | ---: |
+| Overtime | 3,996 | 0 | −3,996 |
+| Net pay | 280,045 | 276,049 | −3,996 |
+| Parallel overtime | 3,996 | 0 | −3,996 |
+| Parallel net | 280,045 | 276,049 | −3,996 |
+
+The missing overtime also reduces net pay. The parallel checks independently confirm both differences. **The employee's net shortfall is JPY 3,996.** Adding all four differences would count the same omission four times.
+
 ### Compare your own files
 
 Choose **New run**, set **Period** to March 2026 and select the example files below. Keep the default policy. Choose **Verify files**.
@@ -112,6 +147,15 @@ For the clean run, use the parallel export **in the proposed slot**. Record the 
 3. Sign in as the manager. Confirm the run ID, inspect **History** and expand **Input hashes (SHA-256)**. When all findings are accepted, enter an approval note and choose **Approve verification**.
 
 ![Employee correction form with an example overtime request and open run selector](docs/images/employee.png)
+
+### When approval becomes available
+
+| Request awaiting review | Ready for approval |
+| --- | --- |
+| ![Manager controls with an unresolved finding and a disabled approval button](docs/images/blocked.png) | ![Manager controls with a completed approval note and an enabled approval button](docs/images/approval.png) |
+| An open request or correction keeps approval disabled. | All findings are accepted and the manager has entered a note. |
+
+Refresh before signing off. Check the run ID again, especially when several reports cover the same month. Filters affect the view only. An unresolved finding outside the current filter still blocks approval.
 
 ### Verify the decision
 
