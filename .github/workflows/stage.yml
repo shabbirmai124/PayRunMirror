@@ -1,0 +1,61 @@
+name: Stage Windows installer 1.1.4
+on:
+  push:
+    branches: [staging/windows-1.1.4]
+permissions:
+  contents: write
+jobs:
+  install:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check installer digest
+        run: |
+          if ((Get-FileHash PayRunMirror-Setup-x64.exe).Hash -ne "c34474e62b7af3cad35709780c902e523866120d7a59da2768437fa0b32aa49e") { throw "Checksum mismatch" }
+      - name: Install, exercise service and desktop, and uninstall
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\PayRunMirror'
+          if (Test-Path $dir) { throw "Expected a fresh runner" }
+          $setup = Start-Process .\PayRunMirror-Setup-x64.exe -ArgumentList /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "Installation failed" }
+          python packaging/verify_service.py "$dir" --native
+          if ($LASTEXITCODE) { throw "Verification failed" }
+          $app = Start-Process "$dir\PayRunMirror.exe" -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop exited early" }
+              if ($app.MainWindowTitle -eq 'PayRunMirror') { break }
+            }
+            if ($app.MainWindowTitle -ne 'PayRunMirror') { throw "Missing window" }
+            if (!(Test-Path "$HOME\.payrunmirror\accounts.json")) { throw "Missing account file" }
+          } finally {
+            if (!$app.HasExited) {
+              $null = $app.CloseMainWindow()
+              if (!$app.WaitForExit(30000)) { throw "Desktop did not close" }
+            }
+          }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList /S -Wait
+          if (Test-Path "$dir\PayRunMirror.exe") { throw "Removal failed" }
+          if (!(Test-Path "$HOME\.payrunmirror\accounts.json")) { throw "Profile removed" }
+  upload:
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify checksum and upload to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'c34474e62b7af3cad35709780c902e523866120d7a59da2768437fa0b32aa49e  PayRunMirror-Setup-x64.exe' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh release view v1.1.4 --json isDraft -q .isDraft)" = true
+          gh release upload v1.1.4 --clobber PayRunMirror-Setup-x64.exe SHA256SUMS.txt
