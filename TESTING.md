@@ -19,6 +19,12 @@ The FastAPI test client may print a Starlette deprecation warning for httpx. The
 
 The browser test rotates the reviewer key while a report is open, refreshes, verifies the report and key have cleared, then signs in as a manager and signs out. It also submits an employee request, checks that inspecting a finding preserves a manager’s approval draft and refreshes after another manager deletes the selected report. The Python suite checks the checked-in CSV fixtures against expected.csv and rejects repeated or unknown import fields. API tests cover duplicate headers, malformed credentials, origin checks, role enforcement before data access, and upload authorization. The packaged-service smoke test uses a temporary local profile and Linux dependencies. The browser workflow also checks combined filters, the filtered download, clearing filters and the input hashes.
 
+## Windows x64 release 1.1.5
+
+The [Windows runner](https://github.com/shabbirmai124/PayRunMirror/actions/runs/52908507981) installed the compiled application, verified the bundled service and demo, opened and closed the desktop window, and checked removal and account preservation. Extraction matched all 574 staged files. The application folder contains compiled Python modules, bundled frontend assets and no application source files or source maps. The embedded runtime includes third-party dependencies.
+
+The public release uses an independent distribution branch. The anonymous download and its checksum matched the Windows-tested build. For the **Check Windows installer** workflow, use tag `payrunmirror-v1.1.5` and digest `5f4748bcae5367138282208805734e21b0f172360e021c52503ff69b8e983b8d`.
+
 ## Windows x64 release 1.1.4
 
 The [Windows runner](https://github.com/shabbirmai124/PayRunMirror/actions/runs/52899795513) checked the installer digest, installed silently, ran the bundled service with an isolated user profile, verified the demo counts and report retrieval, launched and closed the desktop window, then uninstalled and confirmed the account file remained. The extraction audit matched all 574 staged files and checked 37 x64 binaries with 2,944 bundled symbol imports and no missing symbols.

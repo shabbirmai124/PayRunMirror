@@ -11,10 +11,10 @@ SetOverwrite on
 ShowInstDetails show
 ShowUninstDetails show
 BrandingText "@NAME@  /  Windows x64"
-VIProductVersion "1.1.4.0"
+VIProductVersion "1.1.5.0"
 VIAddVersionKey "ProductName" "@NAME@"
 VIAddVersionKey "FileDescription" "@NAME@ Installer"
-VIAddVersionKey "FileVersion" "1.1.4"
+VIAddVersionKey "FileVersion" "1.1.5"
 VIAddVersionKey "LegalCopyright" "Local project build"
 !define MUI_ICON "@STAGE@/icon.ico"
 !define MUI_UNICON "@STAGE@/icon.ico"
@@ -40,6 +40,11 @@ FunctionEnd
 Section "Install"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  ; Remove previous releases' source modules so imports use the new bytecode.
+  Delete "$INSTDIR\app\server.py"
+  Delete "$INSTDIR\app\payroll.py"
+  Delete "$INSTDIR\app\analytics.py"
+  Delete "$INSTDIR\app\service.py"
   File /r "@STAGE@/*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\@NAME@"
@@ -47,7 +52,7 @@ Section "Install"
   CreateShortcut "$SMPROGRAMS\@NAME@\@NAME@ in browser.lnk" "$INSTDIR\@NAME@.exe" "--browser"
   CreateShortcut "$DESKTOP\@NAME@.lnk" "$INSTDIR\@NAME@.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayName" "@NAME@"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayVersion" "1.1.4"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayVersion" "1.1.5"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "DisplayIcon" "$INSTDIR\@NAME@.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\@NAME@" "NoModify" 1

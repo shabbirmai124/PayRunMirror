@@ -2,7 +2,7 @@
 
 **Verify a payroll run before authorizing payment.** PayRunMirror compares an approved roster with a proposed payroll, shows the difference for each employee and records who reviewed it. It runs locally for one organization. Payment authorization and changes to payroll stay in your payroll system.
 
-**[Download PayRunMirror 1.1.4 for Windows x64](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/PayRunMirror-Setup-x64.exe)** · 31.8 MiB · [SHA-256 checksum](https://github.com/shabbirmai124/PayRunMirror/releases/download/v1.1.4/SHA256SUMS.txt) · [Release notes](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4)
+**[Download PayRunMirror 1.1.5 for Windows x64](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/releases/download/payrunmirror-v1.1.5/PayRunMirror-Setup-x64.exe)** · No GitHub login required · 31.8 MiB · [SHA-256 checksum](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/releases/download/payrunmirror-v1.1.5/SHA256SUMS.txt) · [Release notes](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/releases/tag/payrunmirror-v1.1.5)
 
 [Install on Windows](#windows-installation) · [Run from source](#quick-start) · [Try the demo](#guided-demo) · [Check CSV formats](#csv-reference) · [Troubleshoot](#troubleshooting)
 
@@ -23,11 +23,11 @@ The March 2026 demo finds **240 discrepancies across 90 of 10,000 employees**. T
 
 ## Windows installation
 
-The installer includes the app, Python runtime, Rust engine and synthetic examples. It installs for the current Windows user. Sign in to GitHub with repository access to download this private release.
+The installer includes the app, Python runtime, Rust engine and synthetic examples. It installs for the current Windows user. Anyone can download the installer and checksum without a GitHub account. The public download is hosted separately from the private development repository.
 
 ### Verify the download
 
-The installer is **unsigned**. Download both release files into the same folder. Open PowerShell there and run the following check before opening the installer. If the check fails, stop and download both files again from the [v1.1.4 release](https://github.com/shabbirmai124/PayRunMirror/releases/tag/v1.1.4).
+The installer is **unsigned**. Download both release files into the same folder. Open PowerShell there and run the following check before opening the installer. If the check fails, stop and download both files again from the [v1.1.5 release](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/releases/tag/payrunmirror-v1.1.5).
 
 ```powershell
 $expected = ((Get-Content .\SHA256SUMS.txt -TotalCount 1) -split '\s+')[0]
@@ -44,7 +44,7 @@ The checksum checks the file against the release copy. It cannot verify the publ
 2. The desktop window uses Microsoft Edge WebView2. If needed, choose **PayRunMirror in browser** and keep the launcher dialog open while working.
 3. Open **Account keys** in the desktop menu or open `%USERPROFILE%\.payrunmirror\accounts.json` locally. Copy only the value for `reviewer:analyst` and sign in. Continue with the [guided demo](#guided-demo).
 
-The [Windows release test](https://github.com/shabbirmai124/PayRunMirror/actions/runs/52899988224) downloaded the published installer, checked its digest, installed it, ran the bundled demo, opened and closed the desktop window, and verified that removal preserved the account file. See [verification notes](TESTING.md) for the limits of this test.
+The [Windows installation test](https://github.com/shabbirmai124/PayRunMirror/actions/runs/52908507981) verified the installer digest, ran the bundled demo, opened and closed the desktop window, and confirmed that removal preserved the account file. The [public download test](https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/actions/runs/52908622113) checks both files without GitHub credentials. See [verification notes](TESTING.md) for the limits of this test.
 
 The app lives in `%LOCALAPPDATA%\Programs\PayRunMirror`. For startup issues, check `%LOCALAPPDATA%\PayRunMirror\startup.log`. Uninstall through Windows **Installed apps**. The account file and database remain in your profile.
 

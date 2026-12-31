@@ -64,7 +64,10 @@ assert (extracted / "runtime/python312._pth").read_text().splitlines() == [
 ]
 for f in (
     "runtime/python.exe",
-    "app/service.py",
+    "app/service.pyc",
+    "app/server.pyc",
+    "app/payroll.pyc",
+    "app/analytics.pyc",
     "runtime/packages/fastapi/__init__.py",
     "WebView2Loader.dll",
     "runtime/python312.zip",
@@ -75,6 +78,8 @@ assert not any(
     p.name in ("accounts.json", "runs.db", "workspace.sqlite")
     for p in extracted.rglob("*")
 )
+assert not any(p.suffix.lower() in {".py", ".ts", ".tsx", ".rs", ".map"}
+               for p in (extracted / "app").rglob("*"))
 print("PASS")
 exports = {}
 for p in extracted.rglob("*"):

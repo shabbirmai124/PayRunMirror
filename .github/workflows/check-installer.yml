@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag
+        description: Release tag (payrunmirror-v1.1.5 for public downloads)
         required: true
         type: string
       sha256:
@@ -28,8 +28,13 @@ jobs:
           TAG: ${{ inputs.tag }}
           EXPECTED: ${{ inputs.sha256 }}
         run: |
-          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid tag" }
-          gh release download $env:TAG --pattern PayRunMirror-Setup-x64.exe
+          if ($env:TAG -match '^payrunmirror-v[0-9]+\.[0-9]+\.[0-9]+$') {
+            $url = "https://github.com/shabbirmai124/RetrofitDelta-PayRunMirror/releases/download/$env:TAG/PayRunMirror-Setup-x64.exe"
+            Invoke-WebRequest -Uri $url -OutFile PayRunMirror-Setup-x64.exe
+          } elseif ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid tag" }
+          else {
+            gh release download $env:TAG --pattern PayRunMirror-Setup-x64.exe
+          }
           if ((Get-FileHash PayRunMirror-Setup-x64.exe).Hash -ne $env:EXPECTED) { throw "Checksum mismatch" }
       - name: Install, exercise service and desktop, and uninstall
         run: |

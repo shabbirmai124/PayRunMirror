@@ -17,3 +17,16 @@ python packaging/make_installer.py stage/PayRunMirror dist
 DuckDB uses the Visual C++ runtime. The staging script expects the matching MSVCP140 library in the NumPy wheel. It regenerates synthetic examples from payroll.py. Never place customer records, a database or credentials in the staging folder.
 
 For an isolated service check on Linux, build the host engine with `cargo build --release --locked` and run `python packaging/verify_service.py stage/PayRunMirror`. For Windows, use `python packaging/verify_service.py stage/PayRunMirror --native` on a test machine. The latter uses the staged runtime for the server. Separately validate setup, desktop launch, browser fallback, Account keys, downloads and removal on Windows. Review the release version in setup.nsi before publishing. The source repository includes no signed installer.
+
+## Public builds
+
+Use CPython 3.12 to compile the application modules for the embedded interpreter. The shell launches `app/service.pyc`. Staging copies only the runtime assets from `static/`. Run the payload audit after extracting a fresh installer with 7-Zip.
+
+```sh
+7z x -oconfirm/PayRunMirror dist/PayRunMirror-Setup-x64.exe
+python -m pip install pefile
+python packaging/check_payload.py PayRunMirror
+(cd dist && sha256sum PayRunMirror-Setup-x64.exe > SHA256SUMS.txt)
+```
+
+Keep the project repository private. Publish the verified installer and checksum from a distribution branch with independent history. Never push the source branch or build workspace to the public remote. The application ships compiled Python bytecode and bundled browser JavaScript. Both can be inspected by recipients. Keep secrets out of distributed code.

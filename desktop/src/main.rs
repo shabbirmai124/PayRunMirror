@@ -68,7 +68,7 @@ fn launch(dir: &Path, data: &Path) -> Result<(Child, u16), Box<dyn std::error::E
     let mut child = cmd
         .current_dir(dir)
         .arg("-B")
-        .arg(dir.join("app/service.py"))
+        .arg(dir.join("app/service.pyc"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::from(log))
@@ -132,7 +132,7 @@ fn main() {
         .parent()
         .unwrap()
         .to_owned();
-    if !dir.join("app/service.py").is_file() {
+    if !dir.join("app/service.pyc").is_file() {
         // Developer mode supports the separately started source server.
         let port = 8787;
         if std::net::TcpStream::connect(("127.0.0.1", port)).is_err() {

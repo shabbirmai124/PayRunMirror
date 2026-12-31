@@ -20,7 +20,7 @@ if not __debug__:
     raise SystemExit("Assertions must be enabled.")
 root = args.folder.resolve()
 name = "PayRunMirror"
-assert (root / "app/payroll.py").exists()
+assert (root / "app/payroll.pyc").exists()
 if args.native:
     assert os.name == "nt", "Use native mode on Windows only."
     python = root / "runtime/python.exe"
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="Desktop verification ") as work:
             [site.getusersitepackages(), os.environ.get("PYTHONPATH", "")]
         )
     server = subprocess.Popen(
-        [str(python), "-B", str(folder / "service.py")],
+        [str(python), "-B", str(folder / "service.pyc")],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         cwd=root,
